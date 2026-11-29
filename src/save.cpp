@@ -1,4 +1,4 @@
-#include "exanima/training.h"
+#include "training_detail.h"
 #include "format.h"
 
 #include <array>
@@ -6,7 +6,8 @@
 
 namespace exanima {
 
-void save_model(const Model& model, const std::filesystem::path& directory) {
+void detail::save_model_files(const Model& model, const std::filesystem::path& directory,
+                             const std::string& loss_history) {
     if (!std::filesystem::create_directory(directory)) {
         throw std::invalid_argument("Model output directory already exists");
     }
@@ -33,7 +34,17 @@ void save_model(const Model& model, const std::filesystem::path& directory) {
     metadata.exceptions(std::ios::failbit | std::ios::badbit);
     metadata << document.dump(2) << '\n';
     metadata.close();
+    if (!loss_history.empty()) {
+        std::ofstream history(directory / "loss-history.json", std::ios::binary);
+        history.exceptions(std::ios::failbit | std::ios::badbit);
+        history << loss_history << '\n';
+        history.close();
+    }
     std::filesystem::rename(temporary, directory / "model.json");
+}
+
+void save_model(const Model& model, const std::filesystem::path& directory) {
+    detail::save_model_files(model, directory, {});
 }
 
 }  // namespace exanima

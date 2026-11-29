@@ -33,6 +33,8 @@ cmake -S . -B build/inference -DEXANIMA_BUILD_TRAINING=OFF -DBUILD_TESTING=OFF
 cmake --build build/inference --config Release
 ```
 
+학습 명령 끝에 `--loss-history`를 추가하면 모델 폴더에 에폭별 손실을 `loss-history.json`으로 저장한다. [Core 손실 기록 형식](https://github.com/ex-anima/docs/blob/main/CORE_OFFLINE_BC.md#에폭별-학습-손실)
+
 `exanima-train`은 현재 상태 벡터에서 하나의 행동을 예측하는 ReLU MLP를 SGD로 학습한다. `exanima-infer`는 JSON+Binary 모델을 로드해 관측별 인덱스, 라벨과 점수를 출력한다. 파라미터는 API에서 조회할 수 있다.
 
 [C++ API와 모델 형식](https://github.com/ex-anima/docs/blob/feature/sandbox-first/CORE_OFFLINE_BC.md) · [통합 프로젝트 기획서 v0.2](https://github.com/ex-anima/docs/blob/main/PROJECT_PLAN.md)
