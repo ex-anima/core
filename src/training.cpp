@@ -61,8 +61,8 @@ void initialize(std::mt19937& random, std::vector<float>::iterator begin,
 
 }  // namespace
 
-TrainingResult fit(const ModelSpec& spec, const std::vector<Demonstration>& examples,
-                   const TrainingOptions& options) {
+TrainingResult detail::fit_model(const ModelSpec& spec, const std::vector<Demonstration>& examples,
+                                const TrainingOptions& options, std::vector<double>* loss_history) {
     const auto shape = detail::validate_spec(spec);
     if (examples.empty() || options.epochs <= 0 || options.epochs > 10000
         || !std::isfinite(options.learning_rate) || options.learning_rate <= 0 || options.learning_rate > 1) {
@@ -116,6 +116,11 @@ TrainingResult fit(const ModelSpec& spec, const std::vector<Demonstration>& exam
     std::vector<std::size_t> order(examples.size());
     std::iota(order.begin(), order.end(), std::size_t{0});
     const double initial = average_loss();
+    if (loss_history) {
+        loss_history->clear();
+        loss_history->reserve(static_cast<std::size_t>(options.epochs) + 1);
+        loss_history->push_back(initial);
+    }
     for (int epoch = 0; epoch < options.epochs; ++epoch) {
         std::shuffle(order.begin(), order.end(), random);
         for (const auto index : order) {
@@ -126,9 +131,20 @@ TrainingResult fit(const ModelSpec& spec, const std::vector<Demonstration>& exam
                 parameters[i] -= rate * gradient[i];
             }
         }
+        if (loss_history && epoch + 1 < options.epochs) {
+            loss_history->push_back(average_loss());
+        }
     }
     const double final = average_loss();
+    if (loss_history) {
+        loss_history->push_back(final);
+    }
     return {Model(spec, std::move(parameters)), initial, final};
+}
+
+TrainingResult fit(const ModelSpec& spec, const std::vector<Demonstration>& examples,
+                   const TrainingOptions& options) {
+    return detail::fit_model(spec, examples, options, nullptr);
 }
 
 }  // namespace exanima

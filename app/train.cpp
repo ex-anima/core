@@ -1,5 +1,5 @@
-#include "exanima/training.h"
 #include "format.h"
+#include "training_detail.h"
 
 #include <algorithm>
 #include <fstream>
@@ -8,7 +8,7 @@
 namespace {
 
 int run(const std::filesystem::path& config, const std::filesystem::path& dataset,
-        const std::filesystem::path& directory) {
+        const std::filesystem::path& directory, bool record_loss) {
     if (std::filesystem::file_size(config) > 4 * 1024 * 1024) {
         throw std::invalid_argument("Training configuration exceeds the size limit");
     }
@@ -53,8 +53,16 @@ int run(const std::filesystem::path& config, const std::filesystem::path& datase
     if (stream.bad()) {
         throw std::runtime_error("Cannot read demonstrations");
     }
-    const auto result = exanima::fit(spec, examples, options);
-    exanima::save_model(result.model, directory);
+    std::vector<double> loss_history;
+    const auto result = exanima::detail::fit_model(spec, examples, options, record_loss ? &loss_history : nullptr);
+    std::string history_json;
+    if (record_loss) {
+        const nlohmann::json history = {{"format", "exanima-loss-history-v1"}, {"metric", "mean_cross_entropy"},
+            {"epochs", options.epochs}, {"examples", examples.size()}, {"seed", options.seed},
+            {"loss", loss_history}};
+        history_json = history.dump();
+    }
+    exanima::detail::save_model_files(result.model, directory, history_json);
     const nlohmann::json summary = {{"examples", examples.size()}, {"initial_loss", result.initial_loss},
         {"final_loss", result.final_loss}, {"epochs", options.epochs}, {"seed", options.seed}};
     std::cout << summary.dump() << '\n';
@@ -68,12 +76,12 @@ int wmain(int argc, wchar_t** argv) {
 #else
 int main(int argc, char** argv) {
 #endif
-    if (argc != 4) {
-        std::cerr << "Usage: exanima-train CONFIG.json DEMONSTRATIONS.jsonl NEW_MODEL_DIRECTORY\n";
+    if (argc != 4 && (argc != 5 || std::filesystem::path(argv[4]) != "--loss-history")) {
+        std::cerr << "Usage: exanima-train CONFIG.json DEMONSTRATIONS.jsonl NEW_MODEL_DIRECTORY [--loss-history]\n";
         return 1;
     }
     try {
-        return run(argv[1], argv[2], argv[3]);
+        return run(argv[1], argv[2], argv[3], argc == 5);
     } catch (const std::exception& error) {
         std::cerr << "Training: " << error.what() << '\n';
         return 1;
